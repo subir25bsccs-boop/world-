@@ -1,0 +1,25 @@
+{
+  "name": "accessaudit-backend",
+  "version": "1.0.0",
+  "description": "Node.js + Express + Playwright + axe-core backend for AccessAudit native Android app",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "install:browsers": "npx playwright install chromium",
+    "check": "node --check src/server.js && node --check src/scanner.js && node --check src/security.js && node --check src/db.js"
+  },
+  "dependencies": {
+    "axe-core": "^4.10.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.13.1",
+    "playwright": "^1.49.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

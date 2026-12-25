@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AccessAudit — Web Accessibility Checker</title>
+  <style>
+    :root {
+      --bg: #071120;
+      --card: #102038;
+      --elev: #172c4d;
+      --border: #243b61;
+      --text: #f8fafc;
+      --muted: #9fb3d1;
+      --cyan: #22d3ee;
+      --royal: #1d4ed8;
+      --critical: #ef4444;
+      --serious: #f97316;
+      --moderate: #facc15;
+      --minor: #38bdf8;
+      --pass: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; }
+    .badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--royal); color: var(--cyan);
+      display: grid; place-items: center; font-weight: 900;
+    }
+    a.btn, button {
+      background: var(--cyan); color: var(--bg);
+      border: none; border-radius: 10px; padding: 10px 16px;
+      font-weight: 700; text-decoration: none; cursor: pointer; font-size: 14px;
+    }
+    a.btn-outline {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border);
+    }
+    main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .scan-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    input[type="url"] {
+      flex: 1; min-width: 240px;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; font-size: 15px;
+    }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+    .kpi { background: var(--elev); border-radius: 12px; padding: 14px; }
+    .kpi .label { color: var(--muted); font-size: 12px; }
+    .kpi .value { font-size: 26px; font-weight: 800; color: var(--cyan); }
+    .issue {
+      border-top: 1px solid var(--border);
+      padding: 14px 0;
+    }
+    .issue:first-child { border-top: none; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      margin-right: 6px; background: var(--elev);
+    }
+    .sev-critical { color: var(--critical); }
+    .sev-serious { color: var(--serious); }
+    .sev-moderate { color: var(--moderate); }
+    .sev-minor { color: var(--minor); }
+    pre {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; overflow-x: auto;
+      font-size: 12px; color: #e2e8f0;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .error { color: var(--critical); margin-top: 10px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="badge">✓</div><span>AccessAudit</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn" href="/download/app-release.apk">Download Android APK (10.89 MB)</a>
+      <a class="btn btn-outline" href="/api/health" target="_blank">API Health</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <h1 style="margin:0 0 6px;font-size:22px;">Web Accessibility Checker (WCAG 2.2)</h1>
+      <p class="muted" style="margin:0;">Enter any public URL to run a live Playwright + axe-core accessibility audit.</p>
+      <form id="scanForm" class="scan-row">
+        <input id="urlInput" type="url" placeholder="https://example.com" required />
+        <button id="scanBtn" type="submit">Scan Website</button>
+      </form>
+      <div id="status" class="muted" style="margin-top:10px;"></div>
+      <div id="err" class="error"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none;">
+      <h2 id="resTitle" style="margin:0 0 4px;"></h2>
+      <div id="resUrl" class="muted"></div>
+      <div class="kpis">
+        <div class="kpi"><div class="label">Score</div><div class="value" id="resScore">--</div></div>
+        <div class="kpi"><div class="label">WCAG Status</div><div class="value" id="resWcag" style="font-size:15px;">--</div></div>
+        <div class="kpi"><div class="label">Violations</div><div class="value" id="resTotal">0</div></div>
+        <div class="kpi"><div class="label">Passed Checks</div><div class="value" id="resPassed" style="color:var(--pass);">0</div></div>
+      </div>
+      <div id="issuesList" style="margin-top:16px;"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:18px;">Recent Scan History</h2>
+      <div id="historyList" class="muted">Loading history...</div>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('scanForm');
+    const urlInput = document.getElementById('urlInput');
+    const scanBtn = document.getElementById('scanBtn');
+    const statusEl = document.getElementById('status');
+    const errEl = document.getElementById('err');
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderScan(scan) {
+      document.getElementById('resultCard').style.display = 'block';
+      document.getElementById('resTitle').textContent = scan.page_title || scan.requested_url;
+      document.getElementById('resUrl').textContent = scan.final_url || scan.requested_url;
+      document.getElementById('resScore').textContent = scan.score_overall != null ? `${scan.score_overall}/100` : 'N/A';
+      document.getElementById('resWcag').textContent = scan.wcag_status || 'Inconclusive';
+      document.getElementById('resTotal').textContent = scan.total_violations ?? 0;
+      document.getElementById('resPassed').textContent = scan.passed_count ?? 0;
+
+      const list = document.getElementById('issuesList');
+      if (!scan.issues || !scan.issues.length) {
+        list.innerHTML = '<p class="muted">No automated violations found.</p>';
+        return;
+      }
+      list.innerHTML = scan.issues.map(i => `
+        <div class="issue">
+          <div>
+            <span class="pill sev-${escapeHtml(i.severity)}">${escapeHtml(i.severity)}</span>
+            <span class="pill">WCAG ${escapeHtml(i.wcag_criterion)}</span>
+            <strong>${escapeHtml(i.name)}</strong>
+          </div>
+          <p class="muted" style="margin:6px 0;">${escapeHtml(i.description)}</p>
+          <div style="font-size:13px;margin:4px 0;"><strong>Fix:</strong> ${escapeHtml(i.suggested_solution)}</div>
+          ${i.affected_html ? `<pre>${escapeHtml(i.affected_html)}</pre>` : ''}
+          ${i.corrected_code ? `<pre style="border-color:#22d3ee55;">${escapeHtml(i.corrected_code)}</pre>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function loadHistory() {
+      const el = document.getElementById('historyList');
+      try {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+        if (!data.items || !data.items.length) {
+          el.textContent = 'No scans yet. Run your first scan above!';
+          return;
+        }
+        el.innerHTML = data.items.map(s => `
+          <div class="issue" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+              <strong style="color:#f8fafc;">${escapeHtml(s.page_title || s.requested_url)}</strong>
+              <div class="muted">${escapeHtml(s.final_url || s.requested_url)} · ${s.total_violations} issues</div>
+            </div>
+            <div style="font-weight:800;color:var(--cyan);font-size:18px;">${s.score_overall != null ? s.score_overall + '%' : '--'}</div>
+          </div>
+        `).join('');
+      } catch {
+        el.textContent = 'Unable to load scan history.';
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      statusEl.textContent = 'Running Playwright + axe-core scan...';
+      scanBtn.disabled = true;
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: urlInput.value.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Scan failed');
+        renderScan(data);
+        statusEl.textContent = `Completed in ${data.duration_ms} ms.`;
+        loadHistory();
+      } catch (err) {
+        errEl.textContent = err.message;
+        statusEl.textContent = '';
+      } finally {
+        scanBtn.disabled = false;
+      }
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>
